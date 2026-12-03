@@ -6,6 +6,8 @@ export const ACTION_CONFIRM = 1;
 export const ACTION_SCAN = 2;
 export const ACTION_DOCK = 4;
 export const ACTION_PAUSE = 8;
+export const ACTION_FILE = 16;
+export const ACTION_CYCLE = 32;
 
 const THRUST = new Set(['KeyW', 'ArrowUp']);
 const BRAKE = new Set(['KeyS', 'ArrowDown']);
@@ -14,6 +16,8 @@ const RIGHT = new Set(['KeyD', 'ArrowRight']);
 const CONFIRM = new Set(['Space', 'Enter']);
 const DOCK = new Set(['KeyE']);
 const PAUSE = new Set(['KeyP', 'Escape']);
+const FILE = new Set(['KeyF']);
+const CYCLE = new Set(['Tab', 'KeyQ']);
 
 /**
  * `toField` maps a pointer event's client coordinates into the 1280x720 logical field, and
@@ -39,6 +43,10 @@ export function createInput(target, toField, hitContact) {
       if (!event.repeat) actions |= ACTION_DOCK;
     } else if (PAUSE.has(event.code)) {
       if (!event.repeat) actions |= ACTION_PAUSE;
+    } else if (FILE.has(event.code)) {
+      if (!event.repeat) actions |= ACTION_FILE;
+    } else if (CYCLE.has(event.code)) {
+      if (!event.repeat) actions |= ACTION_CYCLE;
     } else return;
     event.preventDefault();
   });

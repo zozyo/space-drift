@@ -1,6 +1,18 @@
 [
-  { "name": "1-title.jpg", "query": "?shot=title&seed=1" },
-  { "name": "2-chart.jpg", "query": "?shot=chart&seed=1" },
-  { "name": "3-survey.jpg", "query": "?shot=survey&seed=1" },
-  { "name": "4-log.jpg", "query": "?shot=log&seed=1" }
+  {
+    "name": "1-chart.jpg",
+    "query": "?shot=chart&seed=1"
+  },
+  {
+    "name": "2-survey.jpg",
+    "query": "?shot=survey&seed=1"
+  },
+  {
+    "name": "3-charter.jpg",
+    "query": "?shot=over&seed=1"
+  },
+  {
+    "name": "4-title.jpg",
+    "query": "?shot=title&seed=1"
+  }
 ]

@@ -9,16 +9,14 @@ export const STEP = 1 / 60;
 
 /** The ship: a small survey cutter with real momentum, so thrust shows as drift. */
 export const SHIP = {
-  length: 38,
-  width: 24,
+  length: 58,
+  width: 36,
   accel: 235,
   retro: 120,
   maxSpeed: 255,
   drag: 0.42,
   turn: 2.9,
-  fuelBurn: 2.3,
-  idleBurn: 0.05,
-  radius: 11,
+  fuelBurn: 6.2,
 };
 
 /** What a run starts with, and the caps a docking refills to. */
@@ -26,29 +24,28 @@ export const START = { fuel: 100, oxygen: 100, samples: 0, credits: 0 };
 export const CAPS = { fuel: 100, oxygen: 100 };
 
 /** Life support: oxygen is the clock, and it drains whether or not you thrust. */
-export const OXYGEN_DRAIN = 0.5;
+export const OXYGEN_DRAIN = 1.55;
 
 /** The scan pulse: an expanding ring that resolves contacts it passes over. */
-export const SCAN = { radius: 330, speed: 430, cooldown: 2.1, fuel: 1.4, ringWidth: 26 };
+export const SCAN = { radius: 300, speed: 400, cooldown: 2.1, fuel: 1.4, ringWidth: 26 };
 
 /** Surveying a contact: hold station inside range until the bar fills. */
-export const SURVEY = { range: 54, seconds: 2.2, fuel: 1.6 };
+export const SURVEY = { range: 46, seconds: 2.4, fuel: 1.6 };
 
 /** Docking at the station: inside range, slow enough, and the run resupplies. */
-export const DOCK = { range: 62, maxSpeed: 90, sampleValue: 14 };
+export const DOCK = { range: 46, maxSpeed: 95, sampleValue: 14 };
 
 /** The station every run leaves from and returns to. */
 export const STATION = { x: 126, y: 372, radius: 34, name: 'KESTREL STATION' };
 
 /** How the sector is laid out: three rings of contacts around the station, richer further out. */
 export const SECTOR = {
-  centre: { x: 520, y: 400 },
+  /** How many contacts each ring holds, and which archetypes it draws from. */
   rings: [
-    { rx: 152, ry: 108, count: 3, spread: 0.3, types: ['ice', 'rock', 'ocean'] },
-    { rx: 262, ry: 188, count: 3, spread: 0.34, types: ['gasgiant', 'derelict', 'comet'] },
-    { rx: 368, ry: 262, count: 3, spread: 0.38, types: ['lava', 'beacon', 'anomaly'] },
+    { count: 3, types: ['ice', 'rock', 'ocean'] },
+    { count: 3, types: ['gasgiant', 'derelict', 'comet'] },
+    { count: 3, types: ['lava', 'beacon', 'anomaly'] },
   ],
-  margin: 70,
   /** The chart's usable box: the log panel and the target card sit outside it. */
   box: { left: 46, right: 930, top: 100, bottom: 686 },
 };
@@ -127,9 +124,6 @@ export const BODY_TYPES = {
     flavor: 'Instruments disagree about it. The sample jar hums on the shelf all the way home.',
   },
 };
-
-/** The order the sector chart lists contacts in, and the type each ring of the sector holds. */
-export const TYPE_ORDER = ['ice', 'rock', 'ocean', 'gasgiant', 'derelict', 'comet', 'lava', 'beacon', 'anomaly'];
 
 /** Invented place names, drawn without repeats so every chart reads as a real survey. */
 export const NAME_POOL = [

@@ -3,7 +3,7 @@
 // discovery log. step() advances one fixed step and returns what happened as bit flags, so the
 // caller can react without the world knowing about screens or sound.
 import {
-  BODY_TYPES, CAPS, DOCK, FIELD, OXYGEN_DRAIN, SCAN, SECTOR, SHIP, START, STATION, SURVEY,
+  BODY_TYPES, CAPS, DOCK, FIELD, NAME_POOL, OXYGEN_DRAIN, SCAN, SECTOR, SHIP, START, STATION, SURVEY,
 } from './config.js';
 import { between } from './random.js';
 
@@ -55,7 +55,7 @@ export function createWorld(random) {
   };
 
   function shuffleNames() {
-    const pool = ['VEYRA', 'OSSUN', 'TALITH', 'KARREN', 'NIMBRA', 'SABLE', 'ORIN', 'HALCYON', 'MIRREN', 'DAGON', 'ELSU', 'PERRIN'];
+    const pool = [...NAME_POOL];
     for (let i = pool.length - 1; i > 0; i -= 1) {
       const j = Math.floor(random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -79,7 +79,7 @@ export function createWorld(random) {
     const slots = [
       [[322, 176], [300, 468], [452, 300]],
       [[604, 150], [640, 400], [520, 580]],
-      [[842, 200], [880, 470], [700, 620]],
+      [[806, 196], [866, 452], [688, 606]],
     ];
     let id = 0;
     for (let ring = 0; ring < SECTOR.rings.length; ring += 1) {
@@ -88,12 +88,13 @@ export function createWorld(random) {
         const type = spec.types[index % spec.types.length];
         const body = BODY_TYPES[type];
         const slot = slots[ring][index];
+        const box = SECTOR.box;
         state.contacts.push({
           id,
           type,
           name: takeName(),
-          x: slot[0] + between(random, -18, 18),
-          y: slot[1] + between(random, -16, 16),
+          x: Math.min(box.right - body.radius, Math.max(box.left + body.radius, slot[0] + between(random, -18, 18))),
+          y: Math.min(box.bottom - body.radius - 30, Math.max(box.top + body.radius + 30, slot[1] + between(random, -16, 16))),
           radius: body.radius,
           ring,
           revealed: false,
@@ -150,14 +151,15 @@ export function createWorld(random) {
     return state.target;
   }
 
-  function nearestContact(x, y, maxRange) {
+  /** The nearest contact whose surface is within `margin` of (x, y); the station is skipped. */
+  function nearestContact(x, y, margin) {
     let best = null;
-    let bestDistance = maxRange;
+    let bestGap = margin;
     for (const contact of state.contacts) {
       if (contact.type === 'station') continue;
-      const d = distance(x, y, contact.x, contact.y);
-      if (d < bestDistance) {
-        bestDistance = d;
+      const gap = distance(x, y, contact.x, contact.y) - contact.radius;
+      if (gap < bestGap) {
+        bestGap = gap;
         best = contact;
       }
     }
@@ -231,6 +233,23 @@ export function createWorld(random) {
     state.oxygen = CAPS.oxygen;
     addLog(`Docked at Kestrel. Samples banked for ${banked} credits; tanks and air refilled.`, 'amber');
     return EVENT_DOCK;
+  }
+
+  /** File the chart from the dock: the run closes and scores, a fresh one starts on launch. */
+  function fileChart() {
+    if (!state.docked || state.over) return 0;
+    return endRun('dock');
+  }
+
+  /** Ask to dock: only honoured inside the station's approach ring. */
+  function requestDock() {
+    if (state.docked || state.over) return false;
+    const gap = distance(ship.x, ship.y, STATION.x, STATION.y) - STATION.radius;
+    if (gap > DOCK.range + 26) return false;
+    ship.vx *= 0.2;
+    ship.vy *= 0.2;
+    dock();
+    return true;
   }
 
   function endRun(reason) {
@@ -353,7 +372,7 @@ export function createWorld(random) {
 
     // --- docking: inside the station's ring and slow enough, once clear of the undock ---
     state.dockLock = Math.max(0, state.dockLock - dt);
-    const toStation = distance(ship.x, ship.y, STATION.x, STATION.y);
+    const toStation = distance(ship.x, ship.y, STATION.x, STATION.y) - STATION.radius;
     if (state.dockLock === 0 && toStation < DOCK.range && speed < DOCK.maxSpeed) events |= dock();
 
     if (state.oxygen <= 0) events |= 0;
@@ -361,5 +380,5 @@ export function createWorld(random) {
   }
 
   reset();
-  return { state, reset, step, fireScan, endRun, score, addLog, setTarget, reveal };
+  return { state, reset, step, fireScan, endRun, score, addLog, setTarget, reveal, fileChart, requestDock };
 }

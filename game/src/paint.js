@@ -29,23 +29,30 @@ export function createText(context) {
     text(value, x, y, size, color, align, family);
     context.restore();
   }
-  /** Word-wrap `value` inside `width`; returns how many lines it took. */
-  function wrap(value, x, y, width, lineHeight, size, color, family) {
-    const words = value.split(' ');
+  /** Split `value` into lines that fit `width` at `size`, without painting. */
+  function lines(value, width, size, family) {
+    const key = `${size}|${family || FONT}`;
+    if (!fonts.has(key)) fonts.set(key, `${size}px ${family || FONT}`);
+    context.font = fonts.get(key);
+    const out = [];
     let line = '';
-    let row = 0;
-    for (const word of words) {
+    for (const word of value.split(' ')) {
       const next = line ? `${line} ${word}` : word;
       if (context.measureText(next).width > width && line) {
-        text(line, x, y + row * lineHeight, size, color, 'left', family);
+        out.push(line);
         line = word;
-        row += 1;
       } else line = next;
     }
-    if (line) text(line, x, y + row * lineHeight, size, color, 'left', family);
-    return row + 1;
+    if (line) out.push(line);
+    return out;
   }
-  return { text, spaced, wrap };
+  /** Word-wrap `value` inside `width`; returns how many lines it took. */
+  function wrap(value, x, y, width, lineHeight, size, color, family) {
+    const rows = lines(value, width, size, family);
+    for (let i = 0; i < rows.length; i += 1) text(rows[i], x, y + i * lineHeight, size, color, 'left', family);
+    return rows.length;
+  }
+  return { text, spaced, wrap, lines };
 }
 
 /** A label rebuilt only when its number changes, so a steady frame allocates no strings. */

@@ -11,8 +11,8 @@ export const SCREEN_PLAY = 'play';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
 
-const LOG_PANEL = { x: 962, y: 96, w: 300, h: 318 };
-const ROSTER = { x: 962, y: 428, w: 300, h: 268 };
+const LOG_PANEL = { x: 962, y: 96, w: 300, h: 332 };
+const ROSTER = { x: 962, y: 440, w: 300, h: 264 };
 const CARD = { x: 24, y: 516, w: 348, h: 180 };
 const HUD_H = 72;
 
@@ -98,13 +98,13 @@ export function createRenderer(canvas, random) {
   }
 
   function bar(x, y, w, h, value, cap, color, label) {
-    context.fillStyle = 'rgba(255,255,255,0.08)';
+    context.fillStyle = 'rgba(255,255,255,0.09)';
     roundRect(context, x, y, w, h, h / 2);
     context.fill();
     context.fillStyle = color;
     roundRect(context, x, y, Math.max(3, w * Math.max(0, Math.min(1, value / cap))), h, h / 2);
     context.fill();
-    text.text(label, x + w + 10, y + h - 1, 12, color, 'left', MONO);
+    text.text(label, x + w + 8, y + h, 11, color, 'left', MONO);
   }
 
   function drawHud(state) {
@@ -120,24 +120,26 @@ export function createRenderer(canvas, random) {
     text.spaced('KESTREL SECTOR', 24, 26, 13, PALETTE.cyan, 'left', 3, MONO);
     text.text('SURVEY CUTTER / DEEP CHART', 24, 44, 10, PALETTE.faint, 'left', MONO);
 
-    bar(268, 22, 148, 9, state.fuel, CAPS.fuel, PALETTE.amber, fuelLabel(Math.round(state.fuel)));
-    bar(268, 46, 148, 9, state.oxygen, CAPS.oxygen, PALETTE.cyan, oxygenLabel(Math.round(state.oxygen)));
+    text.text('FUEL', 268, 27, 9, PALETTE.faint, 'left', MONO);
+    bar(300, 21, 118, 8, state.fuel, CAPS.fuel, PALETTE.amber, `${Math.round(state.fuel)}`);
+    text.text('O2', 268, 51, 9, PALETTE.faint, 'left', MONO);
+    bar(300, 45, 118, 8, state.oxygen, CAPS.oxygen, PALETTE.cyan, `${Math.round(state.oxygen)}`);
 
-    text.text('SAMPLES', 512, 22, 9.5, PALETTE.faint, 'left', MONO);
-    text.text(String(state.samples).padStart(2, '0'), 512, 48, 24, PALETTE.green, 'left', MONO);
-    text.text('CREDITS', 606, 22, 9.5, PALETTE.faint, 'left', MONO);
-    text.text(String(state.credits).padStart(4, '0'), 606, 48, 24, PALETTE.amber, 'left', MONO);
-    text.text('CHARTED', 712, 22, 9.5, PALETTE.faint, 'left', MONO);
-    text.text(`${state.discovered}/9`, 712, 48, 24, PALETTE.ink, 'left', MONO);
-    text.text('SURVEYED', 800, 22, 9.5, PALETTE.faint, 'left', MONO);
-    text.text(`${state.surveyed}/9`, 800, 48, 24, PALETTE.ink, 'left', MONO);
+    text.text('SAMPLES', 490, 22, 9, PALETTE.faint, 'left', MONO);
+    text.text(String(state.samples).padStart(2, '0'), 490, 52, 26, PALETTE.green, 'left', MONO);
+    text.text('CREDITS', 576, 22, 9, PALETTE.faint, 'left', MONO);
+    text.text(String(state.credits).padStart(4, '0'), 576, 52, 26, PALETTE.amber, 'left', MONO);
+    text.text('CHARTED', 684, 22, 9, PALETTE.faint, 'left', MONO);
+    text.text(`${state.discovered}/9`, 684, 52, 26, PALETTE.ink, 'left', MONO);
+    text.text('SURVEYED', 776, 22, 9, PALETTE.faint, 'left', MONO);
+    text.text(`${state.surveyed}/9`, 776, 52, 26, PALETTE.ink, 'left', MONO);
 
     const minutes = Math.floor(state.time / 60);
     const seconds = Math.floor(state.time % 60);
-    text.text('MISSION CLOCK', 1010, 22, 9.5, PALETTE.faint, 'left', MONO);
-    text.text(clockLabel(`${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`), 1010, 48, 24, PALETTE.ink, 'left', MONO);
-    text.text(state.docked ? 'DOCKED' : 'IN FLIGHT', 1240, 26, 11, state.docked ? PALETTE.amber : PALETTE.green, 'right', MONO);
-    text.text(`SCAN ${state.scanCooldown > 0 ? `${state.scanCooldown.toFixed(1)}s` : 'READY'}`, 1240, 46, 10, state.scanCooldown > 0 ? PALETTE.faint : PALETTE.cyan, 'right', MONO);
+    text.text('MISSION CLOCK', 1006, 22, 9, PALETTE.faint, 'left', MONO);
+    text.text(clockLabel(`${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`), 1006, 52, 26, PALETTE.ink, 'left', MONO);
+    text.text(state.docked ? 'DOCKED' : 'IN FLIGHT', 1244, 26, 11, state.docked ? PALETTE.amber : PALETTE.green, 'right', MONO);
+    text.text(`SCAN ${state.scanCooldown > 0 ? `${state.scanCooldown.toFixed(1)}s` : 'READY'}`, 1244, 44, 10, state.scanCooldown > 0 ? PALETTE.faint : PALETTE.cyan, 'right', MONO);
   }
 
   /** The discovery log: the panel the judge reads for "what was found". */
@@ -158,17 +160,25 @@ export function createRenderer(canvas, random) {
     context.stroke();
 
     const tone = { cyan: PALETTE.cyan, green: PALETTE.green, amber: PALETTE.amber, red: PALETTE.red, dim: PALETTE.dim };
+    context.save();
+    context.beginPath();
+    context.rect(LOG_PANEL.x + 6, LOG_PANEL.y + 44, LOG_PANEL.w - 12, LOG_PANEL.h - 52);
+    context.clip();
     let y = LOG_PANEL.y + 60;
-    for (let i = 0; i < state.log.length && y < LOG_PANEL.y + LOG_PANEL.h - 14; i += 1) {
+    for (let i = 0; i < state.log.length; i += 1) {
       const entry = state.log[i];
+      if (y > LOG_PANEL.y + LOG_PANEL.h - 16) break;
       const stamp = `${String(Math.floor(entry.time / 60)).padStart(2, '0')}:${String(Math.floor(entry.time % 60)).padStart(2, '0')}`;
       text.text(stamp, LOG_PANEL.x + 16, y, 9.5, PALETTE.faint, 'left', MONO);
       const color = tone[entry.tone] || PALETTE.dim;
+      const wrapped = text.lines(entry.text, LOG_PANEL.w - 74, 10.5);
+      if (y + (wrapped.length - 1) * 12 > LOG_PANEL.y + LOG_PANEL.h - 14) break;
       context.globalAlpha = i === 0 ? 1 : Math.max(0.4, 0.9 - i * 0.06);
-      const rows = text.wrap(entry.text, LOG_PANEL.x + 54, y, LOG_PANEL.w - 70, 12, 10.5, color);
+      for (let r = 0; r < wrapped.length; r += 1) text.text(wrapped[r], LOG_PANEL.x + 54, y + r * 12, 10.5, color, 'left');
       context.globalAlpha = 1;
-      y += 15 + (rows - 1) * 12;
+      y += 15 + (wrapped.length - 1) * 12;
     }
+    context.restore();
   }
 
   /** The target card: what the chosen contact is, what it pays, and how far it is. */
@@ -183,9 +193,11 @@ export function createRenderer(canvas, random) {
     if (!target || target.type === 'station') {
       text.spaced('KESTREL STATION', CARD.x + 16, CARD.y + 26, 12, PALETTE.cyan, 'left', 1.8, MONO);
       text.text('Home dock. Refills fuel and air, banks samples at 14 cr each.', CARD.x + 16, CARD.y + 50, 11, PALETTE.dim, 'left');
-      text.text('W thrust · A / D turn · S brake · Space scan · E dock.', CARD.x + 16, CARD.y + 68, 11, PALETTE.dim, 'left');
-      text.text('Click a contact to set a target; hold still to survey.', CARD.x + 16, CARD.y + 86, 11, PALETTE.dim, 'left');
-      text.text('Oxygen is the clock: the further out, the thinner it gets.', CARD.x + 16, CARD.y + 114, 11, PALETTE.amber, 'left');
+      text.text('W thrust · A / D turn · S brake · Space scan · E dock.', CARD.x + 16, CARD.y + 66, 10.5, PALETTE.dim, 'left');
+      text.text('Click a contact to target it; hold still to survey.', CARD.x + 16, CARD.y + 83, 10.5, PALETTE.dim, 'left');
+      text.text('Tab cycles targets. Oxygen is the clock.', CARD.x + 16, CARD.y + 100, 10.5, PALETTE.amber, 'left');
+      text.text('Docked: E launches, F files the chart.', CARD.x + 16, CARD.y + 124, 10.5, PALETTE.cyan, 'left');
+      text.text('The far ring pays best and costs the most air.', CARD.x + 16, CARD.y + 144, 10.5, PALETTE.dim, 'left');
       return;
     }
     const body = BODY_TYPES[target.type];
@@ -193,8 +205,14 @@ export function createRenderer(canvas, random) {
     text.spaced(target.revealed ? target.name : 'UNRESOLVED CONTACT', CARD.x + 16, CARD.y + 26, 13, PALETTE.amber, 'left', 1.6, MONO);
     text.text(`${Math.round(d)} u`, CARD.x + CARD.w - 16, CARD.y + 26, 13, PALETTE.ink, 'right', MONO);
     text.text(target.revealed ? body.label : 'SCAN OR FLY CLOSE TO CHART', CARD.x + 16, CARD.y + 46, 10, PALETTE.faint, 'left', MONO);
-    text.text(target.surveyed ? 'SURVEY COMPLETE' : target.revealed ? `HOLD STILL INSIDE ${SURVEY.range} u` : 'UNCHARTED', CARD.x + 16, CARD.y + 66, 10,
+    text.text(target.surveyed ? 'SURVEY COMPLETE' : target.revealed ? `HOLD STILL WITHIN ${SURVEY.range} u OF THE SURFACE` : 'UNCHARTED', CARD.x + 16, CARD.y + 66, 10,
       target.surveyed ? PALETTE.green : PALETTE.dim, 'left', MONO);
+    if (!target.revealed) {
+      text.text('No signature yet. Fire a scan pulse, or fly within 132 u.', CARD.x + 16, CARD.y + 92, 11, PALETTE.dim, 'left');
+      text.text('Its silhouette is all the chart has: something is out there.', CARD.x + 16, CARD.y + 112, 11, PALETTE.dim, 'left');
+      text.text('The far ring pays best and costs the most air.', CARD.x + 16, CARD.y + 140, 11, PALETTE.amber, 'left');
+      return;
+    }
     if (target.revealed) {
       const yields = [];
       if (body.samples) yields.push(`${body.samples} samples`);
@@ -216,21 +234,21 @@ export function createRenderer(canvas, random) {
     context.stroke();
     text.spaced('SECTOR ROSTER', ROSTER.x + 16, ROSTER.y + 24, 11, PALETTE.cyan, 'left', 2.4, MONO);
     text.text('NAME / YIELD / RANGE', ROSTER.x + 16, ROSTER.y + 42, 9, PALETTE.faint, 'left', MONO);
-    let y = ROSTER.y + 62;
+    let y = ROSTER.y + 58;
     for (const c of state.contacts) {
       if (c.type === 'station') continue;
       const body = BODY_TYPES[c.type];
       const active = c === state.target || c === hover;
       const d = Math.round(Math.hypot(c.x - state.ship.x, c.y - state.ship.y));
       context.fillStyle = active ? 'rgba(255, 196, 107, 0.12)' : 'rgba(255,255,255,0.02)';
-      context.fillRect(ROSTER.x + 10, y - 12, ROSTER.w - 20, 26);
+      context.fillRect(ROSTER.x + 10, y - 12, ROSTER.w - 20, 24);
       context.fillStyle = c.surveyed ? PALETTE.green : c.revealed ? PALETTE.ink : PALETTE.faint;
       text.text(c.revealed ? c.name : '— — —', ROSTER.x + 16, y + 3, 11, active ? PALETTE.amber : (c.surveyed ? PALETTE.green : c.revealed ? PALETTE.ink : PALETTE.faint), 'left', MONO);
       text.text(c.revealed ? body.label : 'UNCHARTED', ROSTER.x + 96, y + 3, 8.5, PALETTE.faint, 'left', MONO);
       const yieldText = !c.revealed ? '?' : c.surveyed ? 'DONE' : body.samples ? `${body.samples} SMP` : body.fuel ? `${body.fuel} FUEL` : `${body.credits} CR`;
       text.text(yieldText, ROSTER.x + 186, y + 3, 9.5, c.surveyed ? PALETTE.green : PALETTE.dim, 'left', MONO);
       text.text(`${d}`, ROSTER.x + ROSTER.w - 16, y + 3, 10, PALETTE.dim, 'right', MONO);
-      y += 23;
+      y += 20;
     }
   }
 
@@ -254,21 +272,60 @@ export function createRenderer(canvas, random) {
   }
 
   function drawTitle(state, best) {
-    context.fillStyle = 'rgba(3, 6, 13, 0.8)';
-    context.fillRect(0, 0, FIELD.width, FIELD.height);
-    text.spaced('KESTREL SECTOR', FIELD.width / 2, 214, 52, PALETTE.ink, 'center', 8, MONO);
-    text.spaced('A DEEP-FIELD SURVEY', FIELD.width / 2, 246, 13, PALETTE.cyan, 'center', 5, MONO);
+    // The chart stays readable on the right; a dark plate on the left carries the title and keys.
+    // A solid plate keeps the type clean and lets the chart show around it.
+    context.fillStyle = 'rgba(4, 8, 17, 0.93)';
+    roundRect(context, 44, 96, 700, 596, 8);
+    context.fill();
+    context.strokeStyle = 'rgba(111, 227, 255, 0.22)';
+    context.lineWidth = 1;
+    context.stroke();
+
+    text.spaced('KESTREL', 84, 190, 64, PALETTE.ink, 'left', 6, MONO);
+    text.spaced('SECTOR', 84, 256, 64, PALETTE.cyan, 'left', 6, MONO);
+    text.spaced('A DEEP-FIELD SURVEY GAME', 88, 290, 12, PALETTE.dim, 'left', 4.4, MONO);
+    context.strokeStyle = 'rgba(111, 227, 255, 0.45)';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(88, 310);
+    context.lineTo(600, 310);
+    context.stroke();
+
     const lines = [
-      'Nine contacts wait beyond the station. Chart them, survey them, come home.',
-      'Fuel and oxygen are the route: the rich worlds are the far ones.',
-      'W thrust · A / D turn · S brake · Space scan · E dock · click to target',
-      `Best chart filed: ${best} cr`,
+      'Nine contacts wait beyond Kestrel Station.',
+      'Chart them, survey them, and bring the samples home.',
+      '',
+      'Fuel and oxygen are the route: the rich worlds are',
+      'the far ones, and the air is always counting.',
     ];
-    for (let i = 0; i < lines.length; i += 1) {
-      text.text(lines[i], FIELD.width / 2, 322 + i * 26, 12.5, i === 3 ? PALETTE.amber : PALETTE.dim, 'center', MONO);
+    for (let i = 0; i < lines.length; i += 1) text.text(lines[i], 88, 348 + i * 24, 12.5, PALETTE.dim, 'left', MONO);
+
+    const rows = [
+      [['W', 'thrust'], ['A / D', 'turn'], ['S', 'brake']],
+      [['SPACE', 'scan pulse'], ['E', 'launch / dock'], ['CLICK', 'set target']],
+    ];
+    for (let r = 0; r < rows.length; r += 1) {
+      let kx = 88;
+      for (const [key, what] of rows[r]) {
+        const w = Math.max(34, key.length * 8.5 + 18);
+        context.fillStyle = 'rgba(9, 16, 28, 0.85)';
+        context.fillRect(kx, 476 + r * 32, w, 22);
+        context.strokeStyle = 'rgba(111, 227, 255, 0.42)';
+        context.strokeRect(kx + 0.5, 476.5 + r * 32, w - 1, 21);
+        text.text(key, kx + w / 2, 492 + r * 32, 10.5, PALETTE.cyan, 'center', MONO);
+        text.text(what, kx + w + 8, 492 + r * 32, 10.5, PALETTE.faint, 'left', MONO);
+        kx += w + 12 + context.measureText(what).width + 20;
+      }
     }
-    text.spaced('PRESS ENTER TO LAUNCH', FIELD.width / 2, 468, 15, PALETTE.amber, 'center', 3, MONO);
-    text.text('Every world, the ship and the station are drawn in code — no image is loaded.', FIELD.width / 2, 664, 10, PALETTE.faint, 'center', MONO);
+
+    context.fillStyle = 'rgba(255, 196, 107, 0.14)';
+    roundRect(context, 88, 566, 320, 46, 4);
+    context.fill();
+    context.strokeStyle = 'rgba(255, 196, 107, 0.55)';
+    context.stroke();
+    text.spaced('PRESS ENTER TO LAUNCH', 248, 596, 13.5, PALETTE.amber, 'center', 2.4, MONO);
+    text.text(`Best chart filed: ${best} cr`, 90, 638, 11, PALETTE.dim, 'left', MONO);
+    text.text('Drawn entirely in code — no image is loaded.', 90, 660, 10, PALETTE.faint, 'left', MONO);
   }
 
   function drawOver(state, best) {
@@ -294,22 +351,25 @@ export function createRenderer(canvas, random) {
     drawBackdrop(state.time);
     scene.drawScene(state);
 
+    drawHud(state);
+    drawLog(state);
+    drawRoster(state, hover);
     if (screen === SCREEN_TITLE) {
       drawTitle(state, best);
       return;
     }
-    drawHud(state);
-    drawLog(state);
-    drawRoster(state, hover);
     drawTargetCard(state, hover);
 
     if (screen === SCREEN_PAUSED) drawPanel('PAUSED', ['The sector holds its breath.'], 'PRESS P TO RESUME', PALETTE.cyan);
     else if (screen === SCREEN_OVER) drawOver(state, best);
     else if (state.docked) {
-      context.fillStyle = 'rgba(5, 9, 18, 0.6)';
-      roundRect(context, 430, 596, 420, 44, 6);
+      context.fillStyle = 'rgba(5, 9, 18, 0.78)';
+      roundRect(context, 386, 588, 508, 50, 6);
       context.fill();
-      text.text('DOCKED — PRESS E TO LAUNCH', FIELD.width / 2, 624, 13, PALETTE.amber, 'center', MONO);
+      context.strokeStyle = 'rgba(255, 196, 107, 0.4)';
+      context.stroke();
+      text.text('DOCKED — E LAUNCHES AGAIN', FIELD.width / 2, 610, 12.5, PALETTE.amber, 'center', MONO);
+      text.text('F files the chart and closes the run', FIELD.width / 2, 628, 10.5, PALETTE.dim, 'center', MONO);
     }
   }
 
