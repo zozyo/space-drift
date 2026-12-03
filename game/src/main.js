@@ -1,13 +1,13 @@
 // Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
 // (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
+// moves between four screens: title, play, paused and run over.
 //
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
+// ?seed=N fixes the sector. ?shot=title|chart|survey|log (with &seed=N) stages that scene instead
+// of running the loop, paints it twice and sets window.__shotReady for a screenshot.
+import { BEST_KEY, FIELD, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
+import { createWorld, EVENT_DISCOVER, EVENT_DOCK, EVENT_OVER } from './world.js';
+import { ACTION_CONFIRM, ACTION_DOCK, ACTION_PAUSE, ACTION_SCAN, createInput } from './input.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
 
@@ -22,7 +22,7 @@ const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
 const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
+const renderer = createRenderer(canvas, createRandom(seed ^ 0x9e3779b9));
 
 function readBest() {
   try {
@@ -36,7 +36,7 @@ function saveBest(value) {
   try {
     window.localStorage.setItem(BEST_KEY, String(value));
   } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
+    // Storage can be off (private windows): the best chart then lasts this visit only.
   }
 }
 
@@ -44,7 +44,7 @@ function runShot(name) {
   const scene = stageShot(name, world);
   let painted = 0;
   function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
+    renderer.draw(world.state, scene.screen, scene.best, scene.hover);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -53,13 +53,17 @@ function runShot(name) {
 }
 
 function runGame() {
-  const input = createInput(canvas);
+  const input = createInput(
+    canvas,
+    (clientX, clientY) => renderer.toField(clientX, clientY),
+    (x, y) => renderer.hitContact(x, y, world.state.contacts),
+  );
   let screen = SCREEN_TITLE;
   let best = readBest();
   let accumulator = 0;
   let last = performance.now();
+  let dockPressed = false;
 
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
   function announce(message) {
     status.textContent = message;
   }
@@ -68,38 +72,54 @@ function runGame() {
     world.reset();
     accumulator = 0;
     screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
+    announce('Survey cutter at Kestrel Station. Press E to launch.');
   }
 
   function endGame() {
     screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
+    const score = world.score();
+    if (score > best) {
+      best = score;
       saveBest(best);
     }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
+    announce(`Run over. Score ${score}. Best ${best}.`);
   }
 
   function handleActions() {
     const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
-    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
+    if (actions & (ACTION_CONFIRM | ACTION_DOCK) && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) {
+      startGame();
+      return;
+    }
+    if (screen !== SCREEN_PLAY) {
+      if (actions & (ACTION_PAUSE | ACTION_CONFIRM)) {
+        screen = SCREEN_PLAY;
+        announce('Playing.');
+      }
+      return;
+    }
+    if (actions & ACTION_PAUSE) {
       screen = SCREEN_PAUSED;
       announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
+      return;
+    }
+    if (actions & ACTION_SCAN) world.fireScan();
+    dockPressed = (actions & ACTION_DOCK) !== 0;
+    if (actions & ACTION_CONFIRM && input.pointer.inside) {
+      const hit = renderer.hitContact(input.pointer.x, input.pointer.y, world.state.contacts);
+      if (hit) {
+        world.setTarget(hit);
+        announce(hit.revealed ? `Target set: ${hit.name}.` : 'Target set: an unresolved contact.');
+      }
     }
   }
 
   function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
-      return;
-    }
-    const events = world.step(STEP, input.direction(), false);
+    const events = world.step(STEP, { ...input.command(), dock: dockPressed });
+    dockPressed = false;
+    if (events & EVENT_DISCOVER) announce('Survey complete. Discovery logged.');
+    if (events & EVENT_DOCK) announce('Docked. Tanks refilled, samples banked.');
     if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
   }
 
   function frame(now) {
@@ -108,17 +128,20 @@ function runGame() {
     last = now;
     handleActions();
     if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step();
+      while (accumulator >= STEP) {
+        if (screen === SCREEN_TITLE) world.state.time += STEP;
+        else step();
         accumulator -= STEP;
+        if (screen === SCREEN_OVER) break;
       }
     } else {
       accumulator = 0;
     }
-    renderer.draw(world.state, screen, best);
+    if (world.state.over && screen === SCREEN_PLAY) endGame();
+    renderer.draw(world.state, screen, best, input.pointer.hover);
   }
 
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
+  // Leaving the tab pauses a running game rather than letting the clock run unseen.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && screen === SCREEN_PLAY) {
       screen = SCREEN_PAUSED;
@@ -126,7 +149,7 @@ function runGame() {
     }
   });
 
-  announce('Block Dodger. Press Space or click to start.');
+  announce('Kestrel Sector. Press Enter to launch.');
   requestAnimationFrame(frame);
 }
 

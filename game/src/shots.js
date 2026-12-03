@@ -1,79 +1,114 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
+// The screenshot scenes behind ?shot=title|chart|survey|over. Each one plays the real rules
+// forward from a fresh sector with a simple autopilot (turn toward the target, burn, brake on
+// approach, hold station to survey), so every frame is what a short real run looks like and the
+// same seed always gives the same frame.
+import { FIELD, STEP } from './config.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
-  }
-  return Infinity;
+/** Turn the nose toward (x, y) and burn; brake when close and slow enough to hold station. */
+function pilot(state, x, y, hold) {
+  const ship = state.ship;
+  const dx = x - ship.x;
+  const dy = y - ship.y;
+  const want = Math.atan2(dy, dx);
+  let diff = want - ship.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const distance = Math.hypot(dx, dy);
+  const speed = Math.hypot(ship.vx, ship.vy);
+  if (hold && distance < 58) return { thrust: false, brake: true, turn: Math.max(-1, Math.min(1, diff * 3)) };
+  const brake = distance < 90 && speed > 70;
+  return { thrust: !brake, brake, turn: Math.max(-1, Math.min(1, diff * 2.2)) };
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
+function fly(world, seconds, aim) {
+  const steps = Math.round(seconds / STEP);
+  for (let i = 0; i < steps; i += 1) {
+    const command = aim ? pilot(world.state, aim.x, aim.y, false) : { thrust: false, brake: false, turn: 0 };
+    world.step(STEP, { ...command, dock: false });
   }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
+}
+
+function hold(world, seconds, aim) {
+  const steps = Math.round(seconds / STEP);
+  for (let i = 0; i < steps; i += 1) world.step(STEP, { ...pilot(world.state, aim.x, aim.y, true), dock: false });
+}
+
+/** Fly at a contact, chart it, and survey it if asked; returns the contact. */
+function visit(world, contact, survey) {
+  const state = world.state;
+  // launch if still docked
+  if (state.docked) world.step(STEP, { thrust: false, brake: false, turn: 0, dock: true });
+  for (let i = 0; i < 900 && Math.hypot(state.ship.x - contact.x, state.ship.y - contact.y) > contact.radius + 30; i += 1) {
+    world.step(STEP, { ...pilot(state, contact.x, contact.y, false), dock: false });
+  }
+  if (survey) {
+    for (let i = 0; i < 260 && !contact.surveyed; i += 1) {
+      world.step(STEP, { ...pilot(state, contact.x, contact.y, true), dock: false });
     }
   }
-  return best;
+  return contact;
 }
 
 /**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
+ * Set `world` to the named scene and return the screen to draw, the best score and any contact to
+ * show hovered. Every scene runs the real step() so the frame is a genuine game state.
  */
 export function stageShot(name, world) {
   world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+  const state = world.state;
+  const contacts = state.contacts.filter((c) => c.type !== 'station');
+  const near = contacts[0];
+  const mid = contacts[3];
+  const far = contacts[6];
+
+  if (name === 'title') {
+    // The chart itself is the title's backdrop: a scan pulse rolling out from the station.
+    world.step(STEP, { thrust: false, brake: false, turn: 0, dock: true });
+    fly(world, 1.0, near);
+    world.fireScan();
+    fly(world, 0.5, near);
+    return { screen: SCREEN_TITLE, best: 0, hover: null };
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
+
+  if (name === 'chart') {
+    // The cover: out among the middle ring, a scan in flight, two worlds already read.
+    world.step(STEP, { thrust: false, brake: false, turn: 0, dock: true });
+    visit(world, near, true);
+    const second = contacts[2];
+    world.setTarget(second);
+    fly(world, 3.2, second);
+    world.fireScan();
+    fly(world, 0.55, second);
+    return { screen: SCREEN_PLAY, best: 0, hover: second };
   }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+
+  if (name === 'survey') {
+    // Mid-survey on a far, rich world: the arc filling, the log carrying the approach.
+    world.step(STEP, { thrust: false, brake: false, turn: 0, dock: true });
+    visit(world, near, true);
+    visit(world, mid, false);
+    world.setTarget(far);
+    fly(world, 5.4, far);
+    world.fireScan();
+    fly(world, 0.7, far);
+    // hold inside survey range long enough to show a partial arc
+    const before = state.surveyed;
+    for (let i = 0; i < 130 && state.surveyed === before; i += 1) {
+      world.step(STEP, { ...pilot(state, far.x, far.y, true), dock: false });
+    }
+    return { screen: SCREEN_PLAY, best: 0, hover: far };
+  }
+
+  // 'over': a finished run — three surveys, then home to bank them and file the chart.
+  world.step(STEP, { thrust: false, brake: false, turn: 0, dock: true });
+  visit(world, near, true);
+  visit(world, contacts[1], true);
+  visit(world, mid, true);
+  visit(world, contacts[4], false);
+  for (let i = 0; i < 900 && !state.docked; i += 1) {
+    world.step(STEP, { ...pilot(state, 126, 372, true), dock: false });
+  }
+  world.endRun('dock');
+  return { screen: SCREEN_OVER, best: 0, hover: null };
 }
